@@ -1,5 +1,7 @@
 import os
+import shutil
 import sqlite3
+from datetime import datetime
 
 from flask import g
 
@@ -22,6 +24,25 @@ CREATE TABLE IF NOT EXISTS messages (
     created_at      TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS mem_cells (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    conversation_id TEXT NOT NULL,
+    cell_type       TEXT NOT NULL CHECK(cell_type IN ('fact','preference','decision','task','summary')),
+    content         TEXT NOT NULL,
+    salience        REAL NOT NULL DEFAULT 0.5 CHECK(salience >= 0.0 AND salience <= 1.0),
+    created_at      TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at      TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS mem_scenes (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    conversation_id     TEXT NOT NULL,
+    summary             TEXT NOT NULL,
+    message_range_start INTEGER NOT NULL,
+    message_range_end   INTEGER NOT NULL,
+    created_at          TEXT NOT NULL DEFAULT (datetime('now'))
+);
 """
 
 
@@ -39,10 +60,37 @@ def close_db(exception=None):
         db.close()
 
 
+def _backup_db():
+    """Create timestamped backup of chat.db if it exists."""
+    if os.path.exists(DB_PATH):
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        backup_path = DB_PATH + f".backup_{timestamp}"
+        shutil.copy2(DB_PATH, backup_path)
+        print(f"[database] Backed up {DB_PATH} -> {backup_path}")
+
+
+def _init_fts(db):
+    """Create FTS5 virtual table if it doesn't exist. Gracefully skip if FTS5 unavailable."""
+    try:
+        existing = db.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='mem_cells_fts'"
+        ).fetchone()
+        if not existing:
+            db.execute(
+                "CREATE VIRTUAL TABLE IF NOT EXISTS mem_cells_fts "
+                "USING fts5(content, content='mem_cells', content_rowid='id')"
+            )
+            db.commit()
+    except Exception as e:
+        print(f"[database] FTS5 not available, full-text search disabled: {e}")
+
+
 def init_db(app):
+    _backup_db()
     with app.app_context():
         db = sqlite3.connect(DB_PATH)
         db.executescript(SCHEMA)
+        _init_fts(db)
         db.close()
     app.teardown_appcontext(close_db)
 

@@ -14,8 +14,10 @@
 # The server starts on http://0.0.0.0:5000 (accessible on your local network).
 # =============================================================================
 
+import logging
 import os
 import re
+import threading
 
 import anthropic
 import requests
@@ -23,6 +25,8 @@ from dotenv import load_dotenv
 from flask import Flask, render_template, request, jsonify
 
 import database
+import filesystem
+import memory
 
 load_dotenv()
 
@@ -35,6 +39,8 @@ OLLAMA_MODEL = "lfm2.5-thinking:latest"
 # Anthropic config
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 CLAUDE_MODEL = "claude-sonnet-4-20250514"
+
+BASE_SYSTEM_PROMPT = "You are a helpful AI assistant."
 
 
 def parse_thinking(content):
@@ -166,9 +172,21 @@ def api_chat():
     # Store user message
     database.add_message(conv_id, "user", user_text)
 
+    # Recall memory (failure-safe — empty string on any error)
+    db = database.get_db()
+    try:
+        recalled_context = memory.recall_memory(conv_id, user_text, db)
+    except Exception:
+        logging.exception("Memory recall failed (non-fatal)")
+        recalled_context = ""
+    system_prompt = BASE_SYSTEM_PROMPT + (
+        "\n\n" + recalled_context if recalled_context else ""
+    )
+
     # Load full history for context (last 50 messages)
     all_msgs = database.get_messages(conv_id)
-    context = [{"role": m["role"], "content": m["content"]} for m in all_msgs[-50:]]
+    context = [{"role": "system", "content": system_prompt}]
+    context += [{"role": m["role"], "content": m["content"]} for m in all_msgs[-50:]]
 
     # Route to the selected provider
     try:
@@ -185,6 +203,35 @@ def api_chat():
 
     # Store assistant message
     msg_id = database.add_message(conv_id, "assistant", clean_content, thinking)
+
+    # Filesystem save (synchronous, failure-safe)
+    try:
+        model_used = CLAUDE_MODEL if provider == "claude" else OLLAMA_MODEL
+        filesystem.save_turn(str(conv_id), user_text, clean_content, model_used)
+    except Exception:
+        logging.exception("Filesystem save failed (non-fatal)")
+
+    # Memory extraction (background thread — crash here never affects response)
+    threading.Thread(
+        target=memory.extract_memory_cells,
+        args=(conv_id, user_text, clean_content, OLLAMA_URL),
+        daemon=True,
+    ).start()
+
+    # Periodic consolidation (every 10 assistant turns)
+    try:
+        turn_count = db.execute(
+            "SELECT COUNT(*) FROM messages WHERE conversation_id = ? AND role = 'assistant'",
+            (conv_id,),
+        ).fetchone()[0]
+        if turn_count > 0 and turn_count % 10 == 0:
+            threading.Thread(
+                target=memory.consolidate_memory,
+                args=(conv_id, OLLAMA_URL),
+                daemon=True,
+            ).start()
+    except Exception:
+        logging.exception("Turn count check failed (non-fatal)")
 
     return jsonify({
         "conversation_id": conv_id,

@@ -10,3 +10,9 @@ __pycache__/
 .idea/
 .vscode/
 .claude/settings.local.json
+
+# Workspace — agent filesystem (keep structure, ignore content)
+workspace/chat_history/*
+workspace/context/*
+workspace/scratch/*
+!workspace/**/.gitkeep
