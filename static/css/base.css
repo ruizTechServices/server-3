@@ -1,0 +1,133 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+    font-family: sans-serif;
+    background: #1a1a2e;
+    color: #eee;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Nav */
+nav {
+    padding: 10px 20px;
+    background: #16213e;
+    border-bottom: 1px solid #0f3460;
+}
+nav a {
+    color: #7ec8e3;
+    text-decoration: none;
+    margin-right: 15px;
+}
+nav a:hover { text-decoration: underline; }
+
+h1 {
+    text-align: center;
+    padding: 15px;
+    color: #7ec8e3;
+}
+
+/* Buttons */
+.btn {
+    padding: 8px 16px;
+    background: #0f3460;
+    color: #eee;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+}
+.btn:hover { background: #1a5276; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-danger { background: #8b0000; }
+.btn-danger:hover { background: #a00; }
+.btn-sm { padding: 4px 10px; font-size: 12px; }
+
+/* Two-column layout */
+.layout {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+}
+.sidebar {
+    width: 250px;
+    min-width: 250px;
+    background: #16213e;
+    border-right: 1px solid #0f3460;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+}
+.sidebar-header {
+    padding: 12px;
+    border-bottom: 1px solid #0f3460;
+}
+.sidebar-list {
+    flex: 1;
+    overflow-y: auto;
+    list-style: none;
+}
+.sidebar-item {
+    padding: 10px 12px;
+    cursor: pointer;
+    border-bottom: 1px solid #0d2137;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    word-break: break-word;
+}
+.sidebar-item:hover { background: #1a3a5c; }
+.sidebar-item.active { background: #0f3460; }
+.sidebar-item .delete-btn {
+    background: none;
+    border: none;
+    color: #888;
+    cursor: pointer;
+    font-size: 14px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    flex-shrink: 0;
+}
+.sidebar-item .delete-btn:hover { color: #f55; background: rgba(255,0,0,0.1); }
+.main-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+/* Empty state */
+.empty-state {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    color: #666;
+    font-size: 1.2em;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    nav {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 5px;
+        padding: 8px 10px;
+    }
+    nav a {
+        margin-right: 8px;
+    }
+
+    .layout {
+        flex-direction: column;
+    }
+    .sidebar {
+        width: 100%;
+        min-width: unset;
+        max-height: 35vh;
+        border-right: none;
+        border-bottom: 1px solid #0f3460;
+    }
+}
