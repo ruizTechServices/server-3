@@ -1,0 +1,107 @@
+/* Table header */
+.table-header {
+    padding: 15px 20px;
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+.table-header h1 {
+    padding: 0;
+    flex: 1;
+    text-align: left;
+}
+
+/* Add row actions */
+.add-row-actions {
+    margin-top: 10px;
+}
+
+/* DB Viewer */
+.db-table-wrap {
+    overflow-x: auto;
+    padding: 20px;
+    flex: 1;
+}
+.db-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #2a2a4a;
+}
+.db-table th {
+    background: #16213e;
+    color: #7ec8e3;
+    padding: 10px;
+    text-align: left;
+    border-bottom: 2px solid #0f3460;
+    white-space: nowrap;
+}
+.db-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid #333;
+    max-width: 300px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.db-table tr:hover { background: #333355; }
+.db-table input, .db-table select {
+    background: #1a1a2e;
+    color: #eee;
+    border: 1px solid #555;
+    padding: 4px 8px;
+    border-radius: 4px;
+    width: 100%;
+}
+.db-actions { white-space: nowrap; }
+.db-actions button { margin-left: 4px; }
+
+/* Add row form */
+.add-row-form {
+    background: #2a2a4a;
+    padding: 16px;
+    margin: 0 20px 10px;
+    border-radius: 8px;
+    display: none;
+}
+.add-row-form.visible { display: block; }
+.add-row-form label {
+    display: block;
+    margin-bottom: 4px;
+    color: #7ec8e3;
+    font-size: 0.85em;
+}
+.add-row-form input {
+    width: 100%;
+    background: #1a1a2e;
+    color: #eee;
+    border: 1px solid #555;
+    padding: 6px 10px;
+    border-radius: 4px;
+    margin-bottom: 10px;
+}
+.form-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.form-field { flex: 1; min-width: 150px; }
+
+/* Responsive */
+@media (max-width: 768px) {
+    .db-table-wrap {
+        padding: 10px;
+    }
+    .db-table td {
+        max-width: 150px;
+        font-size: 13px;
+    }
+    .table-header {
+        flex-wrap: wrap;
+        padding: 10px;
+        gap: 8px;
+    }
+    .add-row-form {
+        margin: 0 10px 10px;
+    }
+    .form-row {
+        flex-direction: column;
+    }
+    .form-field {
+        min-width: unset;
+    }
+}

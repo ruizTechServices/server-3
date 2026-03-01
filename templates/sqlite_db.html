@@ -1,5 +1,8 @@
 {% extends "base.html" %}
 {% block title %}SQLite DB{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/css/sqlite_db.css">
+{% endblock %}
 {% block content %}
 <div class="layout">
     <div class="sidebar">
@@ -9,14 +12,14 @@
         <ul class="sidebar-list" id="table-list"></ul>
     </div>
     <div class="main-content">
-        <div id="table-header" style="padding: 15px 20px; display: flex; align-items: center; gap: 15px;">
-            <h1 id="table-title" style="padding:0; flex:1; text-align:left;">Select a table</h1>
+        <div class="table-header" id="table-header">
+            <h1 id="table-title">Select a table</h1>
             <button class="btn" id="add-row-btn" style="display:none" onclick="toggleAddForm()">+ Add Row</button>
             <button class="btn" id="refresh-btn" style="display:none" onclick="refreshTable()">Refresh</button>
         </div>
         <div class="add-row-form" id="add-form">
             <div class="form-row" id="add-fields"></div>
-            <div style="margin-top:10px">
+            <div class="add-row-actions">
                 <button class="btn" onclick="submitNewRow()">Insert</button>
                 <button class="btn btn-danger" onclick="toggleAddForm()">Cancel</button>
             </div>
