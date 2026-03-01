@@ -1,0 +1,268 @@
+# =============================================================================
+# Server 3 — Flask App with Ollama / Claude Chat + SQLite DB Viewer
+#
+# Prerequisites:
+#   1. Python 3 installed
+#   2. Install dependencies:  pip install -r requirements.txt
+#   3. Copy .env.example to .env and add your ANTHROPIC_API_KEY
+#   4. Ollama running locally: ollama serve  (default port 11434)
+#   5. Pull the model:        ollama pull lfm2.5-thinking:latest
+#
+# To run:
+#   python app.py
+#
+# The server starts on http://0.0.0.0:5000 (accessible on your local network).
+# =============================================================================
+
+import os
+import re
+
+import anthropic
+import requests
+from dotenv import load_dotenv
+from flask import Flask, render_template, request, jsonify
+
+import database
+
+load_dotenv()
+
+app = Flask(__name__)
+
+# Ollama config
+OLLAMA_URL = "http://localhost:11434"
+OLLAMA_MODEL = "lfm2.5-thinking:latest"
+
+# Anthropic config
+ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
+CLAUDE_MODEL = "claude-sonnet-4-20250514"
+
+
+def parse_thinking(content):
+    """Extract <think>...</think> from model output. Returns (clean_content, thinking_or_None)."""
+    match = re.search(r"<think>(.*?)</think>", content, re.DOTALL)
+    if match:
+        thinking = match.group(1).strip()
+        clean = re.sub(r"<think>.*?</think>", "", content, flags=re.DOTALL).strip()
+        return clean, thinking
+    return content, None
+
+
+# ---------- Page Routes ----------
+
+@app.route("/")
+def index():
+    return render_template("index.html")
+
+
+@app.route("/hailo-hat")
+def hailo_hat():
+    return render_template("hailo_hat.html")
+
+
+@app.route("/ollama-chat")
+def ollama_chat():
+    return render_template("ollama_chat.html")
+
+
+@app.route("/sqlite-db")
+def sqlite_db():
+    return render_template("sqlite_db.html")
+
+
+# ---------- Conversation API ----------
+
+@app.route("/api/conversations", methods=["GET"])
+def api_list_conversations():
+    return jsonify({"conversations": database.list_conversations()})
+
+
+@app.route("/api/conversations", methods=["POST"])
+def api_create_conversation():
+    conv_id = database.create_conversation()
+    conv = database.get_conversation(conv_id)
+    return jsonify({"conversation": conv})
+
+
+@app.route("/api/conversations/<int:conv_id>/messages", methods=["GET"])
+def api_get_messages(conv_id):
+    msgs = database.get_messages(conv_id)
+    return jsonify({"conversation_id": conv_id, "messages": msgs})
+
+
+@app.route("/api/conversations/<int:conv_id>", methods=["DELETE"])
+def api_delete_conversation(conv_id):
+    database.delete_conversation(conv_id)
+    return jsonify({"ok": True})
+
+
+# ---------- Chat API ----------
+
+def call_ollama(context):
+    """Send conversation context to Ollama and return the raw content string."""
+    resp = requests.post(
+        f"{OLLAMA_URL}/api/chat",
+        json={"model": OLLAMA_MODEL, "messages": context, "stream": False},
+        timeout=120,
+    )
+    resp.raise_for_status()
+    return resp.json().get("message", {}).get("content", "")
+
+
+def call_claude(context):
+    """Send conversation context to the Anthropic API and return (content, thinking)."""
+    if not ANTHROPIC_API_KEY:
+        raise ValueError("ANTHROPIC_API_KEY is not set. Add it to your .env file.")
+
+    client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
+
+    # Separate an optional system message from the conversation turns
+    system_text = ""
+    messages = []
+    for msg in context:
+        if msg["role"] == "system":
+            system_text += msg["content"] + "\n"
+        else:
+            messages.append({"role": msg["role"], "content": msg["content"]})
+
+    kwargs = {
+        "model": CLAUDE_MODEL,
+        "max_tokens": 4096,
+        "messages": messages,
+    }
+    if system_text.strip():
+        kwargs["system"] = system_text.strip()
+
+    response = client.messages.create(**kwargs)
+
+    content = ""
+    for block in response.content:
+        if block.type == "text":
+            content += block.text
+
+    return content
+
+
+@app.route("/api/chat", methods=["POST"])
+def api_chat():
+    data = request.get_json()
+    conv_id = data.get("conversation_id")
+    user_text = data.get("message", "").strip()
+    provider = data.get("provider", "ollama")
+
+    if not user_text:
+        return jsonify({"error": "Empty message"}), 400
+
+    # Create conversation if needed
+    if not conv_id:
+        title = user_text[:50] + ("..." if len(user_text) > 50 else "")
+        conv_id = database.create_conversation(title)
+    else:
+        # Auto-title on first message
+        existing = database.get_messages(conv_id)
+        if not existing:
+            title = user_text[:50] + ("..." if len(user_text) > 50 else "")
+            database.update_conversation_title(conv_id, title)
+
+    # Store user message
+    database.add_message(conv_id, "user", user_text)
+
+    # Load full history for context (last 50 messages)
+    all_msgs = database.get_messages(conv_id)
+    context = [{"role": m["role"], "content": m["content"]} for m in all_msgs[-50:]]
+
+    # Route to the selected provider
+    try:
+        if provider == "claude":
+            raw_content = call_claude(context)
+        else:
+            raw_content = call_ollama(context)
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    except (requests.RequestException, anthropic.APIError) as e:
+        return jsonify({"error": str(e)}), 502
+
+    clean_content, thinking = parse_thinking(raw_content)
+
+    # Store assistant message
+    msg_id = database.add_message(conv_id, "assistant", clean_content, thinking)
+
+    return jsonify({
+        "conversation_id": conv_id,
+        "message": {
+            "id": msg_id,
+            "role": "assistant",
+            "content": clean_content,
+            "thinking": thinking,
+            "created_at": "",
+        },
+    })
+
+
+@app.route("/api/providers", methods=["GET"])
+def api_providers():
+    """Return available providers and whether they are configured."""
+    return jsonify({
+        "providers": [
+            {"id": "ollama", "name": f"Ollama — {OLLAMA_MODEL}"},
+            {
+                "id": "claude",
+                "name": f"Claude — {CLAUDE_MODEL}",
+                "configured": bool(ANTHROPIC_API_KEY),
+            },
+        ]
+    })
+
+
+# ---------- DB Viewer API ----------
+
+@app.route("/api/db/tables", methods=["GET"])
+def api_list_tables():
+    return jsonify({"tables": database.list_tables()})
+
+
+@app.route("/api/db/tables/<table_name>", methods=["GET"])
+def api_get_table(table_name):
+    try:
+        schema = database.get_table_schema(table_name)
+        rows = database.get_table_rows(table_name)
+        pk = database.get_pk_column(table_name)
+        return jsonify({"table": table_name, "schema": schema, "rows": rows, "pk_column": pk})
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 404
+
+
+@app.route("/api/db/tables/<table_name>/rows", methods=["POST"])
+def api_insert_row(table_name):
+    data = request.get_json().get("data", {})
+    try:
+        database.insert_row(table_name, data)
+        return jsonify({"ok": True})
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+
+
+@app.route("/api/db/tables/<table_name>/rows/<pk_value>", methods=["PUT"])
+def api_update_row(table_name, pk_value):
+    data = request.get_json().get("data", {})
+    try:
+        database.update_row(table_name, pk_value, data)
+        return jsonify({"ok": True})
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+
+
+@app.route("/api/db/tables/<table_name>/rows/<pk_value>", methods=["DELETE"])
+def api_delete_row(table_name, pk_value):
+    try:
+        database.delete_row(table_name, pk_value)
+        return jsonify({"ok": True})
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+
+
+# ---------- Init ----------
+
+database.init_db(app)
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5000)

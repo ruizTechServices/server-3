@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}AI Chat{% endblock %}
+{% block content %}
+<div class="layout">
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <button class="btn" style="width:100%" onclick="newConversation()">+ New Conversation</button>
+        </div>
+        <ul class="sidebar-list" id="conv-list"></ul>
+    </div>
+    <div class="main-content">
+        <h1>AI Chat</h1>
+        <div id="model-selector">
+            <label for="provider-select">Model:</label>
+            <select id="provider-select"></select>
+        </div>
+        <div id="chat-container"></div>
+        <div id="input-area">
+            <textarea id="user-input" rows="1" placeholder="Type a message..."></textarea>
+            <button class="btn" id="send-btn" onclick="sendMessage()">Send</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="/static/js/chat.js"></script>
+{% endblock %}

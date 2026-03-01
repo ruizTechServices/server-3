@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}SQLite DB{% endblock %}
+{% block content %}
+<div class="layout">
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <strong style="color:#7ec8e3">Tables</strong>
+        </div>
+        <ul class="sidebar-list" id="table-list"></ul>
+    </div>
+    <div class="main-content">
+        <div id="table-header" style="padding: 15px 20px; display: flex; align-items: center; gap: 15px;">
+            <h1 id="table-title" style="padding:0; flex:1; text-align:left;">Select a table</h1>
+            <button class="btn" id="add-row-btn" style="display:none" onclick="toggleAddForm()">+ Add Row</button>
+            <button class="btn" id="refresh-btn" style="display:none" onclick="refreshTable()">Refresh</button>
+        </div>
+        <div class="add-row-form" id="add-form">
+            <div class="form-row" id="add-fields"></div>
+            <div style="margin-top:10px">
+                <button class="btn" onclick="submitNewRow()">Insert</button>
+                <button class="btn btn-danger" onclick="toggleAddForm()">Cancel</button>
+            </div>
+        </div>
+        <div class="db-table-wrap" id="table-content">
+            <div class="empty-state">Select a table from the sidebar</div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="/static/js/db_viewer.js"></script>
+{% endblock %}
