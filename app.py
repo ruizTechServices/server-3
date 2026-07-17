@@ -34,15 +34,15 @@ app = Flask(__name__)
 
 # Ollama config
 OLLAMA_URL = "http://localhost:11434"
-OLLAMA_MODEL = "lfm2.5-thinking:latest"
+OLLAMA_MODEL = "lfm2.5-thinking:latest" # I want make more models available here for selection. I want a fucntion that calls the `ollama list` API and populates a dropdown in the frontend with available models. The selected model should then be used for subsequent calls to `call_ollama`. This allows users to easily switch between different models without changing the code.
 
 # Anthropic config
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
-CLAUDE_MODEL = "claude-sonnet-4-20250514"
+CLAUDE_MODEL = "claude-sonnet-4-20250514"# I want to add more models for available use
 
-BASE_SYSTEM_PROMPT = "You are a helpful AI assistant."
+BASE_SYSTEM_PROMPT = "You are a helpful AI assistant."# This should be a detailed description as an AI who is on a raspberry pi. More should be implemented for customization. Maybe enable the llm to rewrite the system prompt itself based on user interactions and feedback.
 
-
+# // Todo:This function is supposed to parse the thinking of the model output. Is this function actually enabling this? I want to make sure that the model can output its thinking process in a structured way that can be extracted and displayed separately from the main response. The current implementation looks for <think>...</think> tags in the model's output and extracts the content within those tags as the "thinking". The rest of the content is returned as the "clean" response. This allows us to display the model's thinking process separately in the frontend, which can be useful for debugging and understanding how the model arrived at its answer.    
 def parse_thinking(content):
     """Extract <think>...</think> from model output. Returns (clean_content, thinking_or_None)."""
     match = re.search(r"<think>(.*?)</think>", content, re.DOTALL)
@@ -50,6 +50,7 @@ def parse_thinking(content):
         thinking = match.group(1).strip()
         clean = re.sub(r"<think>.*?</think>", "", content, flags=re.DOTALL).strip()
         return clean, thinking
+# // Todo:This function is supposed to parse the thinking of the model output. Is this function actually enabling this? I want to make sure that the model can output its thinking process in a structured way that can be extracted and displayed toately from the main response. The current implementation looks for <think>...</think> tags in the model's output and extracts the content within those tags as the "thinking". The rest of the content is returned as the "clean" response. This allows us to display the model's thinking process separately in the frontend, which can be useful for debugging and understanding how the model arrived at its answer.    
     return content, None
 
 
@@ -62,7 +63,7 @@ def index():
 
 @app.route("/hailo-hat")
 def hailo_hat():
-    return render_template("hailo_hat.html")
+    return render_template("hailo_hat.html")# // Todo:This is the page for the Hailo HAT, which is a hardware accelerator for AI workloads. On this page, I want to provide information about the Hailo HAT, including its features, specifications, and how to use it with the server. I also want to include instructions for setting up the Hailo HAT and integrating it with the Ollama models for improved performance. This page should serve as a resource for users who have the Hailo HAT and want to leverage its capabilities in their AI projects.
 
 
 @app.route("/ollama-chat")
@@ -72,7 +73,7 @@ def ollama_chat():
 
 @app.route("/sqlite-db")
 def sqlite_db():
-    return render_template("sqlite_db.html")
+    return render_template("sqlite_db.html") # // Todo: This page will provide a user interface for viewing and managing the SQLite database used by the server. Users will be able to see the list of tables, view the contents of each table, and perform CRUD (Create, Read, Update, Delete) operations on the data. This will allow users to easily manage their conversations and messages stored in the database without needing to use command-line tools or external database viewers. The page should also include information about the database schema and how the data is structured for better understanding and navigation.
 
 
 # ---------- Conversation API ----------

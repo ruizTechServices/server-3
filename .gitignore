@@ -16,3 +16,4 @@ workspace/chat_history/*
 workspace/context/*
 workspace/scratch/*
 !workspace/**/.gitkeep
+chat.db.backup_*
